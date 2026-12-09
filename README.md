@@ -45,6 +45,10 @@ Two kinds of tags, two workflows, one protected `release` environment (approval 
 | `images-v<YYYY.MM.DD>` | `.github/workflows/images.yml` | guest images built on arm64 runners, `make test-proot` (+ desktop), then `latest.json` and every `*.manifest.json` signed with minisign and published as the **latest** release, which is what the app fetches at `releases/latest/download/latest.json` |
 | `v<versionName>` | `.github/workflows/release.yml` | unit tests, release APK signed with the keystore from the environment, `apksigner verify`, release with `appbuntu-v*.apk` + `SHA256SUMS` (not marked latest) |
 
+First release: run `tools/release/setup-release.sh` once. It creates the image-signing key and the APK keystore outside
+the repository, stores them as secrets of the `release` environment and writes `keys/appbuntu-release.pub` for you to
+commit. Then push an `images-v*` tag, and after it is published a `v*` tag.
+
 Locally: `make latest-json sign publish IMAGE_VERSION=2026.12.09` after `make proot`, with `MINISIGN_KEY` /
 `MINISIGN_PASSWORD` exported. Release builds of the app verify signatures unconditionally against the keys bundled
 from `keys/*.pub`; `keys/README.md` covers generating, backing up and rotating the key. Manual check of a published index:
@@ -87,6 +91,11 @@ desktop-vnc/    noVNC WebView
 images/         guest image pipeline (Docker, same on a Mac and on ubuntu-24.04-arm runners)
 tools/proot/    NDK build of proot
 ```
+
+## License
+
+appbuntu's own code is licensed under the Apache License 2.0, see `LICENSE`. Bundled third-party components keep
+their own licenses: proot is GPL-2.0 and runs as a separate process, talloc is LGPL-3.0-or-later, noVNC is MPL-2.0.
 
 Third-party licenses: `THIRD_PARTY.md` (everything, aggregated), with details in `backend-proot/THIRD_PARTY.md`
 (proot, talloc, libandroid-shmem) and `desktop-vnc/THIRD_PARTY.md` (noVNC).

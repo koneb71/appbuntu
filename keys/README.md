@@ -5,6 +5,13 @@ key whose public half is committed here. The APK embeds every `keys/*.pub` at bu
 is a one-file change in this directory. **No secret key is ever committed**: `.gitignore` excludes `keys/*.key`, and
 the secret lives only in your password manager and in the GitHub `release` environment.
 
+## Shortcut
+
+`tools/release/setup-release.sh` does everything in the next sections in one run: it creates the `release` environment,
+generates both keys under `~/.appbuntu-release` (never inside the repository), asks for the two passwords without
+echoing them, stores the six secrets and writes `keys/appbuntu-release.pub`. Re-running it keeps existing keys and only
+refreshes the secrets. The manual steps below are what it automates.
+
 ## Generate the key pair (once, by the release owner)
 
 The app verifies Ed25519 signatures (minisign's classic format). minisign 2.0 and later generate post-quantum SLH-DSA
