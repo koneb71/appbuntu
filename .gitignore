@@ -1,0 +1,24 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+*/build/
+/captures
+.externalNativeBuild
+.cxx
+/images/out/
+/images/build/
+/tools/proot/build/
+/tools/proot/third_party/build/
+*.keystore
+*.jks
+# minisign secret keys live outside the repository (keys/README.md)
+/keys/*.key
+/dist/
+# proot sources are committed as archives; extracted trees and build output are not
+/tools/proot/third_party/*/
+/tools/proot/build.log
+__pycache__/
+*.pyc

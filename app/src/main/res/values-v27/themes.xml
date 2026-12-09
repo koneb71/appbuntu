@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- windowLayoutInDisplayCutoutMode exists from API 27; Android 8.0 (API 26) uses the plain theme in values/. -->
+    <style name="Theme.Appbuntu" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

@@ -1,0 +1,5 @@
+nr_free_pages 100000
+nr_zone_inactive_anon 0
+nr_zone_active_anon 0
+pgpgin 0
+pgpgout 0

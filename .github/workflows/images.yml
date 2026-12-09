@@ -1,0 +1,163 @@
+# Guest image pipeline: builder image -> matrix build -> proot tests -> (on images-v* tags) sign + publish.
+# The proot build and tests run on arm64 runners so the image is built natively, exactly like `make proot` on a Mac.
+name: images
+
+on:
+  push:
+    branches: [main]
+    tags: ['images-v*']   # path filters are not applied to tag pushes, so a tag always builds
+    paths:
+      - 'images/**'
+      - 'tools/release/**'
+      - 'tools/proot/**'
+      - 'Makefile'
+      - '.github/workflows/images.yml'
+  pull_request:
+    paths:
+      - 'images/**'
+      - 'tools/release/**'
+      - 'tools/proot/**'
+      - 'Makefile'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+env:
+  BUILDER_ARTIFACT: builder-image
+
+jobs:
+  builder:
+    name: builder image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        name: Image version (tag images-v<version>, otherwise dev-<sha>)
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/images-v* ]]; then v="${GITHUB_REF_NAME#images-v}"; else v="dev-${GITHUB_SHA::8}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "image version: $v"
+      - name: Build the builder image
+        run: images/scripts/docker-run.sh --build-only
+      - name: Save it for the matrix jobs
+        run: |
+          tag="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^appbuntu-builder:' | head -1)"
+          echo "$tag" > builder.tag
+          docker save "$tag" | zstd -T0 -3 -o builder.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BUILDER_ARTIFACT }}
+          path: |
+            builder.tar.zst
+            builder.tag
+          retention-days: 1
+
+  build:
+    name: ${{ matrix.series }} × ${{ matrix.backend }}
+    needs: builder
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    # Experimental entries may fail without failing the workflow: avf until milestone M4, resolute until it has pins.
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { series: noble, backend: proot, experimental: false }
+          - { series: noble, backend: avf, experimental: true }
+          - { series: resolute, backend: proot, experimental: true }
+    env:
+      IMAGE_VERSION: ${{ needs.builder.outputs.version }}
+      SOURCE_DATE_EPOCH: '1700000000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.BUILDER_ARTIFACT }}
+      - name: Load the builder image
+        run: zstd -dc builder.tar.zst | docker load && docker image inspect "$(cat builder.tag)" >/dev/null
+      - name: Series pins
+        run: |
+          if [ "${{ matrix.series }}" != noble ]; then
+            # Non-default series need their own pin file; until one exists this entry is expected to fail (experimental).
+            test -f "images/versions.${{ matrix.series }}.env" || { echo "::warning::no images/versions.${{ matrix.series }}.env yet"; exit 1; }
+            cp "images/versions.${{ matrix.series }}.env" images/versions.env
+          fi
+      - name: Build ${{ matrix.backend }} image
+        run: make ${{ matrix.backend }}
+      - name: Unpack the proot source the test container needs
+        if: matrix.backend == 'proot'
+        run: |
+          have=0; for d in tools/proot/third_party/proot-*/; do [ -d "$d/src" ] && have=1; done
+          [ "$have" = 1 ] || (cd tools/proot/third_party && unzip -q -o proot.zip)
+      - name: make test-proot
+        if: matrix.backend == 'proot'
+        run: make test-proot
+      - name: make test-proot-desktop
+        if: matrix.backend == 'proot'
+        run: make test-proot-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images-${{ matrix.series }}-${{ matrix.backend }}
+          path: |
+            images/out/*.tar.zst
+            images/out/*.img.zst
+            images/out/*.manifest.json
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: sign and publish
+    if: startsWith(github.ref, 'refs/tags/images-v')
+    needs: [builder, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release   # protected: holds MINISIGN_KEY / MINISIGN_PASSWORD, requires approval
+    permissions:
+      contents: write
+    env:
+      IMAGE_VERSION: ${{ needs.builder.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the stable (noble) artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: images-noble-*
+          merge-multiple: true
+          path: images/out
+      - name: Install minisign
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign && minisign -v
+      - name: Require the committed public key
+        run: test -f keys/appbuntu-release.pub || { echo "::error::keys/appbuntu-release.pub is missing (keys/README.md)"; exit 1; }
+      - name: latest.json
+        run: |
+          ls -l images/out
+          tools/release/make-latest-json.py images/out --version "$IMAGE_VERSION" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          cat images/out/latest.json
+      - name: Sign manifests and latest.json
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          [ -n "$MINISIGN_SECRET_KEY" ] || { echo "::error::MINISIGN_KEY secret is not set in the release environment"; exit 1; }
+          umask 077
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/appbuntu-release.key"
+          MINISIGN_KEY="$RUNNER_TEMP/appbuntu-release.key" images/scripts/sign.sh images/out
+          rm -f "$RUNNER_TEMP/appbuntu-release.key"
+      - name: Verify with the committed public key (the manual check users can repeat)
+        run: minisign -Vm images/out/latest.json -p keys/appbuntu-release.pub
+      - name: Publish release ${{ github.ref_name }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: images/scripts/publish.sh "$GITHUB_REF_NAME" images/out

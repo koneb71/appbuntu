@@ -1,0 +1,4 @@
+#!/bin/bash
+# The login shell ttyd spawns. Under proot we are fake root; under AVF the unit runs as ubuntu.
+cd "$HOME" 2>/dev/null || cd /
+exec /bin/bash --login

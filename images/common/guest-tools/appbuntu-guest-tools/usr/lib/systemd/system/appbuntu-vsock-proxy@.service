@@ -1,0 +1,6 @@
+[Unit]
+Description=appbuntu vsock %i proxy (vsockport:tcpport)
+After=network.target
+[Service]
+ExecStart=/bin/sh -c 'set -- $(echo %i | tr : " "); exec socat VSOCK-LISTEN:$1,fork,reuseaddr TCP:127.0.0.1:$2'
+Restart=always

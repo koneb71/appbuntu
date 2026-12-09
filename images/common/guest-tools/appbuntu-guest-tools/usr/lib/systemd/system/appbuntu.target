@@ -1,0 +1,6 @@
+[Unit]
+Description=appbuntu guest services
+Wants=appbuntu-runtime-config.service appbuntu-ttyd.service appbuntu-agent.service appbuntu-ready.service
+After=multi-user.target
+[Install]
+WantedBy=multi-user.target

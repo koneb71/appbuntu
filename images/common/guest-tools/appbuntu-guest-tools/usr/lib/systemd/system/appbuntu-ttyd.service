@@ -1,0 +1,11 @@
+[Unit]
+Description=appbuntu terminal (ttyd)
+After=appbuntu-runtime-config.service
+Requires=appbuntu-runtime-config.service
+[Service]
+User=ubuntu
+Environment=HOME=/home/ubuntu
+ExecStartPre=+/bin/sh -c 'install -o ubuntu -m 400 /run/appbuntu/env /run/appbuntu/env.ubuntu'
+ExecStart=/bin/bash -c '. /run/appbuntu/env.ubuntu; exec /usr/lib/appbuntu/start-ttyd'
+Restart=always
+RestartSec=1

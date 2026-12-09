@@ -1,0 +1,14 @@
+sudo
+locales
+ca-certificates
+curl
+nano
+less
+tzdata
+iproute2
+procps
+bash-completion
+zstd
+xz-utils
+socat
+psmisc

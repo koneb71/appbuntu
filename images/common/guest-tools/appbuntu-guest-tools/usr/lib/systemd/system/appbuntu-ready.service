@@ -1,0 +1,6 @@
+[Unit]
+Description=appbuntu ready marker on the console
+After=appbuntu-ttyd.service appbuntu-agent.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo APPBUNTU_READY > /dev/hvc0 || echo APPBUNTU_READY'

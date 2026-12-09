@@ -1,0 +1,5 @@
+#!/bin/bash
+. /usr/lib/appbuntu/common.sh
+exec "$APPBUNTU_LIB/bin/ttyd" -p "$APPBUNTU_TTYD_PORT" -i "$APPBUNTU_BIND_ADDR" -W \
+  -c "appbuntu:$APPBUNTU_TOKEN" -t disableLeaveAlert=true -t fontSize=14 -t 'theme={"background":"#1e1e1e"}' \
+  --ping-interval 20 "$APPBUNTU_LIB/shell"

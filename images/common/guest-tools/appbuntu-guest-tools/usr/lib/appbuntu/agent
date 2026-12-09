@@ -1,0 +1,48 @@
+#!/bin/bash
+# One request per connection, newline terminated, one line back. Spawned by socat (EXEC) per connection.
+. /usr/lib/appbuntu/common.sh
+R=/run/appbuntu; L=/usr/lib/appbuntu
+start_bg() { # name cmd...
+  local name=$1; shift
+  pid_alive "$R/$name.pid" && return 0
+  nohup "$@" >"$R/$name.log" 2>&1 &
+  echo $! > "$R/$name.pid"
+}
+stop_bg() {
+  local name=$1 pidfile="/run/appbuntu/$1.pid"
+  pid_alive "$pidfile" && kill "$(cat "$pidfile")" 2>/dev/null
+  [ -f "$pidfile" ] && rm -f -- "/run/appbuntu/${name:?}.pid"
+  return 0
+}
+desktop_up() { pid_alive "$R/vnc.pid" && port_open "$APPBUNTU_VNC_PORT"; }
+start_desktop() {
+  local geom=${1:-$APPBUNTU_GEOMETRY}
+  command -v Xvnc >/dev/null 2>&1 || { echo "ERR desktop packages not installed"; return; }
+  [ -f "$R/vncpasswd" ] || { echo "ERR no vnc password (runtime-config not run)"; return; }
+  # Idempotent, piece by piece (start_bg skips what is alive): the XFCE session can end on its own (Log Out in the
+  # menu) while Xvnc and websockify live on, and the next START_DESKTOP has to bring just the session back.
+  if ! desktop_up; then
+    start_bg vnc "$L/start-vnc" "$geom"
+    wait_port "$APPBUNTU_VNC_PORT" 100 || { stop_bg vnc; echo "ERR Xvnc did not come up: $(tail -c 300 "$R/vnc.log" | tr '\n' ' ')"; return; }
+  fi
+  start_bg desktop "$L/start-desktop"
+  start_bg novnc "$L/start-novnc"
+  wait_port "$APPBUNTU_NOVNC_PORT" 100 || { echo "ERR websockify did not come up: $(tail -c 300 "$R/novnc.log" | tr '\n' ' ')"; return; }
+  echo OK
+}
+stop_desktop() { stop_bg novnc; stop_bg desktop; pkill -f "xfce4-session" 2>/dev/null; stop_bg dbus; stop_bg vnc; echo OK; }
+read -r line || exit 0
+set -- $line
+case "${1:-}" in
+  PING) echo "PONG $(cat "$R/bootid" 2>/dev/null || echo 0)" ;;
+  STATUS) echo "shell=$(pid_alive "$R/ttyd.pid" && echo up || echo down) desktop=$(desktop_up && echo up || echo down) backend=${APPBUNTU_BACKEND:-?}" ;;
+  START_DESKTOP) start_desktop "${2:-}" ;;
+  RESIZE) if desktop_up; then DISPLAY="$APPBUNTU_DISPLAY" xrandr --fb "$2" >/dev/null 2>&1 && echo OK || echo "ERR resize failed"; else echo "ERR desktop down"; fi ;;
+  STOP_DESKTOP) stop_desktop ;;
+  SHUTDOWN)
+    echo OK
+    { sleep 0.2; stop_desktop >/dev/null; stop_bg ttyd
+      if [ "${APPBUNTU_BACKEND:-}" = proot ]; then [ -f "$R/agent.pid" ] && kill "$(cat "$R/agent.pid")" 2>/dev/null; else systemctl poweroff 2>/dev/null || true; fi; } &
+    ;;
+  *) echo "ERR unknown" ;;
+esac

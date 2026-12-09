@@ -1,0 +1,4 @@
+#!/bin/bash
+. /usr/lib/appbuntu/common.sh
+web=""; [ -d /usr/share/novnc ] && web="--web /usr/share/novnc"
+exec websockify $web "$APPBUNTU_BIND_ADDR:$APPBUNTU_NOVNC_PORT" "127.0.0.1:$APPBUNTU_VNC_PORT"

@@ -1,0 +1,7 @@
+[Unit]
+Description=appbuntu control agent (vsock 7680)
+After=appbuntu-runtime-config.service
+Requires=appbuntu-runtime-config.service
+[Service]
+ExecStart=/usr/bin/socat -t 30 VSOCK-LISTEN:7680,fork,reuseaddr EXEC:/usr/lib/appbuntu/agent,stderr
+Restart=always

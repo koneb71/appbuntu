@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only. See tools/dev/serve-images.sh for the adb broadcast that sets the manifest URL. -->
+        <receiver android:name="dev.appbuntu.debug.DebugSettingsReceiver" android:exported="true">
+            <intent-filter><action android:name="dev.appbuntu.DEBUG_SETTINGS" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

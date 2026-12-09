@@ -1,0 +1,2 @@
+-keep class dev.appbuntu.backend.avf.impl.AvfBackend { public <init>(...); }
+-dontwarn android.system.virtualmachine.**

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Xvnc on $APPBUNTU_DISPLAY with VncAuth (password = first 8 chars of the token).
+. /usr/lib/appbuntu/common.sh
+geom="${1:-$APPBUNTU_GEOMETRY}"
+localhost=yes; [ "$APPBUNTU_BIND_ADDR" = "0.0.0.0" ] && localhost=no
+dnum="${APPBUNTU_DISPLAY#:}"
+mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
+rm -f "/tmp/.X11-unix/X${dnum:?}" "/tmp/.X${dnum:?}-lock"
+exec Xvnc "$APPBUNTU_DISPLAY" -geometry "$geom" -depth 24 -rfbport "$APPBUNTU_VNC_PORT" -localhost "$localhost" \
+  -SecurityTypes VncAuth -rfbauth "$APPBUNTU_RUN/vncpasswd" -AlwaysShared -desktop appbuntu -dpi 144 +extension RANDR
