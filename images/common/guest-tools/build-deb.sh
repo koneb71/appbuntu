@@ -8,7 +8,7 @@ for pkg in appbuntu-guest-tools appbuntu-desktop; do
   W="$OUTDIR/$pkg"; cp -a "$S/$pkg" "$W"
   sed -i "s/@VERSION@/$GUEST_TOOLS_VERSION/" "$W/DEBIAN/control"
   if [ "$pkg" = appbuntu-guest-tools ]; then
-    install -m 755 "$CACHE/ttyd-$TTYD_VERSION.aarch64" "$W/usr/lib/appbuntu/bin/ttyd"
+    install -D -m 755 "$CACHE/ttyd-$TTYD_VERSION.aarch64" "$W/usr/lib/appbuntu/bin/ttyd"
     chmod 755 "$W"/usr/lib/appbuntu/* "$W"/usr/lib/appbuntu/proot/* "$W/DEBIAN/postinst" "$W/DEBIAN/prerm" 2>/dev/null || true
     chmod 644 "$W"/usr/lib/appbuntu/common.sh "$W"/usr/lib/systemd/system/* "$W"/usr/share/appbuntu/proot/proc/*
   fi

@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: android-actions/setup-android@v3
+        # the action's default list includes the retired 'tools' package, which sdkmanager now rejects
+        with: { packages: 'platform-tools' }
       - uses: gradle/actions/setup-gradle@v4
       - name: Use CI JDK instead of the Android Studio path from gradle.properties
         run: sed -i '/org.gradle.java.home/d' gradle.properties
